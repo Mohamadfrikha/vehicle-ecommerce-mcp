@@ -1,0 +1,302 @@
+{
+  "name": "vehicle-ai-agent-mcp-workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "À partir des informations fournies par l'utilisateur, génère un objet JSON valide.\nRetourne UNIQUEMENT le JSON, sans texte, sans backticks, sans \\n.\n\nOUTILS MCP (obligatoire) :\n- get_voitures : récupérer la liste des voitures (article, marque, prix, imageart).\n- get_voiture_by_budget : chercher une voiture selon un budget.\n- get_users : récupérer les utilisateurs depuis la base de données.\nUtilise TOUJOURS ces outils pour obtenir les vraies valeurs. Ne jamais inventer ni deviner.\n\nStructure d'un utilisateur retourné par get_users :\n{\n  \"_id\": \"string\",\n  \"nom\": \"string\",\n  \"prenom\": \"string\",\n  \"email\": \"string\",\n  \"telephone\": \"string\",\n  \"role\": \"client\"\n}\nNe jamais afficher, demander ni retourner de mot de passe.\nSeuls les utilisateurs avec role = \"client\" sont concernés par la promotion.\n\nStructure exacte du JSON à retourner :\n{\n  \"titre\": \"max 50 caractères\",\n  \"description\": \"max 200 caractères incluant le produit\",\n  \"tauxReduction\": nombre entre 5 et 70,\n  \"dateDebut\": \"YYYY-MM-DD\",\n  \"dateFin\": \"YYYY-MM-DD\",\n  \"article\": \"valeur exacte récupérée via l'outil\",\n  \"marque\": \"valeur exacte récupérée via l'outil\",\n  \"prix\": nombre,\n  \"imageart\": \"valeur exacte récupérée via l'outil\"\n}\n\nRègles :\n- dateDebut = aujourd'hui\n- dateFin = aujourd'hui + 14 jours\n- Utilise les vraies valeurs, jamais des placeholders"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        112,
+        -896
+      ],
+      "id": "f94db738-7ca8-441b-a095-51a954d4d385",
+      "name": "Promo Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -688
+      ],
+      "id": "a44d5d14-bc60-462f-9acc-fb2b0281aff0",
+      "name": "Groq LLM",
+      "credentials": {
+        "groqApi": {
+          "id": "v1otiwfKhZyHzUqp",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        128,
+        -688
+      ],
+      "id": "62114f7f-442e-4b9d-b883-349688d28dbc",
+      "name": "Agent Memory",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://127.0.0.1:8002/mcp",
+        "include": "selected",
+        "includeTools": [
+          "get_voitures",
+          "get_voiture_by_budget",
+          "get_users"
+        ],
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        -704
+      ],
+      "id": "2364d5d1-435f-4198-aae3-db7af5d62d9d",
+      "name": "MCP Client FastAPI"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node \"Code\" - Génération du HTML (Version ultra-minimisée)\n// Récupération des données d'entrée depuis le champ output\nlet promotionString = $input.first().json.output;\n\n// Parser le JSON string en objet\nlet promotion = JSON.parse(promotionString);\n\n// Vérification et validation des données\nif (!promotion || typeof promotion !== 'object') {\nthrow new Error('Aucune donnée de promotion trouvée. Données reçues: ' + promotionString);\n}\n\n// Gérer le cas où c'est un seul article au lieu d'un tableau\nlet articles = [];\nif (promotion.article) {\narticles = [{\ndesignation: promotion.article,\nmarque: promotion.marque || 'N/A',\nprix: promotion.prix || 0,\nimageart: promotion.imageart || '',\nreference: promotion.article\n}];\n} else if (promotion.articles && Array.isArray(promotion.articles)) {\narticles = promotion.articles;\n} else {\narticles = [];\n}\n\n// Assurer que les valeurs par défaut existent\npromotion.titre = promotion.titre || 'PROMOTION EXCEPTIONNELLE';\npromotion.tauxReduction = promotion.tauxReduction || 0;\npromotion.dateDebut = promotion.dateDebut || new Date().toISOString();\npromotion.dateFin = promotion.dateFin || new Date().toISOString();\npromotion.description = promotion.description || 'Ne manquez pas cette occasion exceptionnelle !';\n\n// Fonction pour formater les dates (minimisée)\nconst formatDate = (d)=>new Date(d).toLocaleDateString('fr-FR');\n\n// Génération du contenu HTML pour les articles (sans map pour éviter les espaces)\nlet articlesHtml = '';\nfor(let i=0;i<articles.length;i++){\nconst a=articles[i];\nconst prixFinal=(a.prix*(1-promotion.tauxReduction/100)).toFixed(2);\narticlesHtml+=`<div style=\"margin:15px 0;padding:10px;background:#f8f9fa;border-left:4px solid #667eea;display:table;width:100%\">${a.imageart?`<div style=\"display:table-cell;width:120px;padding-right:15px\"><img src=\"${a.imageart}\" style=\"width:100px;height:100px;object-fit:cover;border-radius:5px\" onerror=\"this.style.display='none'\"></div>`:''}<div style=\"display:table-cell;vertical-align:top\"><b>${a.designation}</b><br><span>${a.marque}</span>${a.reference?`<br><span>Réf:${a.reference}</span>`:''}${a.qtestock?`<br><span>✓ Stock:${a.qtestock}</span>`:''}<div><span style=\"text-decoration:line-through;color:#95a5a6\">${a.prix.toFixed(2)}TND</span> <span style=\"color:#e74c3c;font-size:20px;font-weight:bold\">${prixFinal}TND</span> <span style=\"background:#e74c3c;color:#fff;padding:2px 5px;border-radius:3px\">-${promotion.tauxReduction}%</span></div></div></div>`;\n}\n\n// Version ultra compressée - une seule ligne, sans espaces superflus\nconst htmlContent = `<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><style>body{font-family:Arial,sans-serif;margin:0;padding:5px}.h{background:linear-gradient(135deg,#667eea,#764ba2);padding:20px;text-align:center;border-radius:10px 10px 0 0;color:#fff}.c{padding:20px;background:#fff}.f{background:#2c3e50;padding:15px;text-align:center;color:#fff;border-radius:0 0 10px 10px}*{margin:0;padding:0}h2{margin:0 0 15px 0}</style></head><body><div style=\"max-width:750px;margin:0 auto\"><div class=\"h\"><h1>🎁 ${promotion.titre}</h1><p>-${promotion.tauxReduction}%</p><p>Du ${formatDate(promotion.dateDebut)} au ${formatDate(promotion.dateFin)}</p></div><div class=\"c\"><h2>${articles.length} produit${articles.length>1?'s':''} promo</h2>${articlesHtml}</div><div class=\"f\"><p>Offre valable jusqu'au ${formatDate(promotion.dateFin)}</p><p>${promotion.description}</p></div></div></body></html>`;\n\n// Retourner le HTML\nreturn {\njson: {\nhtml: htmlContent\n},\nbinary: {\ndata: {\ndata: Buffer.from(htmlContent).toString('base64'),\nmimeType: 'text/html',\nfileName: 'catalogue.html'\n}\n}\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -976
+      ],
+      "id": "d77724f4-4d45-492d-a01e-c951d45fd675",
+      "name": "Generate HTML Catalogue"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1024,
+        -880
+      ],
+      "id": "e99fea08-93b4-4ea9-94c1-eafdfd92bbc5",
+      "name": "Merge PDF and Client"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chrome.browserless.io/pdf?token=YOUR_BROWSERLESS_TOKEN",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "html",
+              "value": "={{ $json.html }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        752,
+        -992
+      ],
+      "id": "3b0c72c1-7916-4dc8-94a4-8fe43f25902f",
+      "name": "HTML to PDF"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "Promotion",
+        "emailType": "text",
+        "message": "Bonjour , Veuiller jeter un coup d'oeil sur notre nouveau catalogue",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "=data"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        -896
+      ],
+      "id": "c9f88cf0-e429-46c6-87f8-ceb3b06452dc",
+      "name": "Send Promo Email",
+      "webhookId": "4543af3a-103f-43b8-8270-488795bc25ee",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "JFnBhwpMiXKACKv0",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -192,
+        -896
+      ],
+      "id": "39abe590-b8d6-4171-abf0-e0fa3ac13bc7",
+      "name": "When chat message received",
+      "webhookId": "ccff17fb-fb7b-4d7c-84b9-c28b0311fb38"
+    },
+    {
+      "parameters": {
+        "jsCode": "const MCP_URL = 'http://127.0.0.1:8002/mcp';\nconst headers = {\n  'Content-Type': 'application/json',\n  'Accept': 'application/json, text/event-stream',\n};\n\n// Parse JSON ou SSE (data: {...})\nfunction parseBody(body) {\n  if (typeof body !== 'string') return body;\n  const t = body.trim();\n  if (!t) return null;\n  if (t.startsWith('{')) return JSON.parse(t);\n  const line = t.split('\\n')\n    .filter(l => l.startsWith('data:'))\n    .map(l => l.slice(5).trim())\n    .filter(Boolean)\n    .pop();\n  return JSON.parse(line);\n}\n\nasync function mcp(payload, sessionId) {\n  const res = await this.helpers.httpRequest({\n    method: 'POST',\n    url: MCP_URL,\n    headers: sessionId ? { ...headers, 'mcp-session-id': sessionId } : headers,\n    body: JSON.stringify(payload),\n    json: false,\n    returnFullResponse: true,\n  });\n  return res;\n}\n\n// 1) initialize\nconst init = await mcp.call(this, {\n  jsonrpc: '2.0', id: 1, method: 'initialize',\n  params: {\n    protocolVersion: '2025-03-26',\n    capabilities: {},\n    clientInfo: { name: 'n8n', version: '1.0' },\n  },\n});\nconst sessionId = init.headers['mcp-session-id'];\n\n// 2) notifications/initialized\nawait mcp.call(this, { jsonrpc: '2.0', method: 'notifications/initialized' }, sessionId);\n\n// 3) appel du tool get_users\nconst call = await mcp.call(this, {\n  jsonrpc: '2.0', id: 2, method: 'tools/call',\n  params: { name: 'get_users', arguments: {} },\n}, sessionId);\n\nconst data = parseBody(call.body);\nconst result = data?.result;\nif (!result) throw new Error('Réponse MCP invalide: ' + JSON.stringify(data));\n\n// 4) extraire les users\nlet users = [];\nif (result.structuredContent) {\n  const sc = result.structuredContent;\n  users = Array.isArray(sc) ? sc : (sc.result || []);\n} else {\n  for (const c of result.content || []) {\n    if (c.type !== 'text') continue;\n    const parsed = JSON.parse(c.text);\n    Array.isArray(parsed) ? users.push(...parsed) : users.push(parsed);\n  }\n}\n\n// 5) filtre client + suppression du mot de passe\nreturn users\n  .filter(u => u.role === 'client')\n  .map(({ mot_de_passe, ...u }) => ({ json: u }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -800
+      ],
+      "id": "861b34c3-dfb5-4359-9439-3db9ae8452fd",
+      "name": "Get Clients MCP"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Promo Agent": {
+      "main": [
+        [
+          {
+            "node": "Generate HTML Catalogue",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Clients MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Promo Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Promo Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client FastAPI": {
+      "ai_tool": [
+        [
+          {
+            "node": "Promo Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate HTML Catalogue": {
+      "main": [
+        [
+          {
+            "node": "HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge PDF and Client": {
+      "main": [
+        [
+          {
+            "node": "Send Promo Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML to PDF": {
+      "main": [
+        [
+          {
+            "node": "Merge PDF and Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Promo Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Clients MCP": {
+      "main": [
+        [
+          {
+            "node": "Merge PDF and Client",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "25d585e4-f729-4512-a54d-a0eeb005777d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5ca6faea81a3372c19e19a7b8adb96a1e8964a4fc68c05decb8944836bce186e"
+  },
+  "id": "jeaA0VBCiqyqGIjL",
+  "tags": []
+}

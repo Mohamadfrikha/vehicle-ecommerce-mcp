@@ -12,7 +12,7 @@ Plateforme e-commerce de véhicules avec **intégration MCP** (Model Context Pro
 ## Fonctionnalités
 
 - **Serveur MCP (FastAPI)** exposant les données véhicules et utilisateurs stockées dans MongoDB.
-- **Agent IA (n8n + Groq / Llama 3.3 70B)** qui interroge le serveur MCP via des outils (tools).
+- **Agent IA (n8n + Groq / GPT-OSS 120B)** qui interroge le serveur MCP via des outils (tools).
 - **Génération automatique** d'une promotion (titre, description, taux de réduction, dates, article, marque, prix, image).
 - **Catalogue PDF** généré à partir d'un template HTML (via Browserless).
 - **Envoi par e-mail (Gmail)** du PDF de remise à tous les clients.
@@ -42,7 +42,7 @@ Promo Agent (Groq LLM + Agent Memory)
 | Backend / Serveur MCP | FastAPI (Python) |
 | Base de données | MongoDB |
 | Orchestration | n8n |
-| LLM | Groq : `llama-3.3-70b-versatile` |
+| LLM | Groq : `openai/gpt-oss-120b` |
 | Génération PDF | Browserless (HTML → PDF) |
 | E-mail | Gmail OAuth2 |
 
