@@ -141,13 +141,6 @@ Le projet utilise [uv](https://docs.astral.sh/uv/) pour gérer l'environnement v
 uv sync
 ```
 
-Créer un fichier `.env` à partir de `.env.example` :
-
-```env
-MONGODB_URI=mongodb://localhost:27017
-MONGODB_DB=nom_de_la_base
-```
-
 **Démarrer le serveur FastAPI :**
 
 ```bash
