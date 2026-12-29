@@ -131,30 +131,38 @@ git clone https://github.com/Mohamadfrikha/vehicle-ecommerce-mcp.git
 cd vehicle-ecommerce-mcp
 ```
 
-### 2. Lancer le serveur MCP
+### 2. Lancer les serveurs
 
-Le projet utilise [uv](https://docs.astral.sh/uv/) pour gérer l'environnement et les dépendances.
+Le projet utilise [uv](https://docs.astral.sh/uv/) pour gérer l'environnement virtuel et les dépendances.
+
+**Installer les dépendances :**
 
 ```bash
-# Installer uv (si besoin)
-pip install uv          # ou : curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Installer les dépendances (crée .venv automatiquement)
 uv sync
 ```
 
-Créer un fichier `.env` (voir `.env.example`) :
+Créer un fichier `.env` à partir de `.env.example` :
 
 ```env
 MONGODB_URI=mongodb://localhost:27017
 MONGODB_DB=nom_de_la_base
 ```
 
-Démarrer le serveur sur le port **8002** (adapter le nom du module) :
+**Démarrer le serveur FastAPI :**
 
 ```bash
-uv run uvicorn main:app --host 127.0.0.1 --port 8002
+uv run uvicorn main:app --reload
 ```
+
+**Démarrer le serveur MCP :**
+
+Dans un deuxième terminal :
+
+```bash
+uv run python mcp_app/mcp_server.py
+```
+
+Les deux serveurs doivent fonctionner simultanément.
 
 ### 3. Configurer n8n
 
@@ -176,15 +184,6 @@ fait une remise de 30% pour la voiture Toyota
 ```
 
 L'agent interroge le serveur MCP, génère la promotion, produit le PDF et l'envoie aux clients.
-
----
-
-## 🔒 Sécurité
-
-- Ne **jamais** commiter de secrets (`.env`, tokens, credentials n8n, Client Secret Google).
-- Le workflow exporté dans ce dépôt est **sanitisé** (sans credentials ni IDs).
-- Les mots de passe doivent être **hachés** (bcrypt) en base et **jamais retournés** par `get_users`.
-- Si un token a été exposé (capture d'écran, commit), **le régénérer immédiatement**.
 
 ---
 
